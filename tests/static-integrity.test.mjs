@@ -30,6 +30,22 @@ test('web and mobile logout revoke server sessions', async () => {
   assert.match(mobile, /api\/v1\/auth\/logout/);
 });
 
+test('reservation dates use the custom calendar on web and mobile', async () => {
+  const web = await get('apps/web/src/main.tsx');
+  const webCalendar = await get('apps/web/src/CalendarInputs.tsx');
+  const mobile = await get('apps/mobile/app/index.tsx');
+  const mobileCalendar = await get('apps/mobile/components/CalendarDateTimeInput.tsx');
+  assert.match(web, /CalendarDateTimeInput[^>]+label="زمان شروع"/);
+  assert.match(web, /CalendarDateTimeInput[^>]+label="زمان پایان"/);
+  assert.match(webCalendar, /PERSIAN_WEEKDAYS/);
+  assert.match(webCalendar, /getCalendarMonthName/);
+  assert.doesNotMatch(`${web}\n${webCalendar}`, /type=["'](?:date|datetime-local|time)["']/);
+  assert.match(mobile, /CalendarDateTimeInput[^>]+mobile-start/);
+  assert.match(mobile, /CalendarDateTimeInput[^>]+mobile-end/);
+  assert.match(mobileCalendar, /PERSIAN_WEEKDAYS/);
+  assert.doesNotMatch(mobileCalendar, /DateTimePicker/);
+});
+
 test('reservation exclusion constraint exists in the initial migration', async () => {
   const migration = await get('apps/api/prisma/migrations/0001_init/migration.sql');
   assert.match(migration, /CREATE EXTENSION IF NOT EXISTS btree_gist/);
@@ -41,12 +57,15 @@ test('schema additions have matching migrations', async () => {
   const schema = await get('apps/api/prisma/schema.prisma');
   const migration4 = await get('apps/api/prisma/migrations/0004_login_lockout/migration.sql');
   const migration5 = await get('apps/api/prisma/migrations/0005_password_reset_otp/migration.sql');
+  const migration6 = await get('apps/api/prisma/migrations/0006_calendar_preference/migration.sql');
   assert.match(schema, /failedLoginCount\s+Int/);
   assert.match(schema, /lockedUntil\s+DateTime\?/);
   assert.match(migration4, /"failedLoginCount"/);
   assert.match(migration4, /"lockedUntil"/);
   assert.match(schema, /model PasswordResetOtp/);
   assert.match(migration5, /CREATE TABLE "PasswordResetOtp"/);
+  assert.match(schema, /calendarPreference\s+CalendarPreference\s+@default\(PERSIAN\)/);
+  assert.match(migration6, /DEFAULT 'PERSIAN'/);
 });
 
 test('PWA cleanup only removes this product cache namespace', async () => {
@@ -117,7 +136,7 @@ test('all migration directories have a lock file and sequential numbering', asyn
   const { readdir } = await import('node:fs/promises');
   const dirs = await readdir(new URL('../apps/api/prisma/migrations/', import.meta.url), { withFileTypes: true });
   const names = dirs.filter(x => x.isDirectory()).map(x => x.name).sort();
-  assert.deepEqual(names, ['0001_init','0002_service_requests','0003_qr_checkin','0004_login_lockout','0005_password_reset_otp']);
+  assert.deepEqual(names, ['0001_init','0002_service_requests','0003_qr_checkin','0004_login_lockout','0005_password_reset_otp','0006_calendar_preference']);
   assert.ok((await get('apps/api/prisma/migrations/migration_lock.toml')).includes('provider = "postgresql"'));
 });
 

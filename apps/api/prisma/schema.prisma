@@ -14,6 +14,11 @@ enum UserRole {
   EMPLOYEE
 }
 
+enum CalendarPreference {
+  PERSIAN
+  GREGORIAN
+}
+
 enum ReservationStatus {
   PENDING
   APPROVED
@@ -87,6 +92,7 @@ model User {
   mobile          String?          @unique
   passwordHash    String
   role            UserRole         @default(EMPLOYEE)
+  calendarPreference CalendarPreference @default(PERSIAN)
   department      String?
   isActive        Boolean          @default(true)
   mustChangePassword Boolean       @default(true)
