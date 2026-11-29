@@ -128,7 +128,14 @@ app.post('/api/v1/auth/password-reset/confirm', { config: { rateLimit: { max: 5,
   reply.header('Cache-Control', 'no-store'); return { success: true, message: 'رمز عبور با موفقیت تغییر کرد؛ اکنون با رمز جدید وارد شوید.' };
 });
 
-app.get('/api/v1/auth/me', { preHandler: [authenticate] }, async (request: AuthRequest) => ({ id: request.actor.id, fullName: request.actor.fullName, email: request.actor.email, mobile: request.actor.mobile, employeeCode: request.actor.employeeCode, role: request.actor.role, department: request.actor.department, sites: request.actor.sites.map(s => s.siteId) }));
+app.get('/api/v1/auth/me', { preHandler: [authenticate] }, async (request: AuthRequest) => ({ id: request.actor.id, fullName: request.actor.fullName, email: request.actor.email, mobile: request.actor.mobile, employeeCode: request.actor.employeeCode, role: request.actor.role, department: request.actor.department, calendarPreference: request.actor.calendarPreference, sites: request.actor.sites.map(s => s.siteId) }));
+app.patch('/api/v1/auth/preferences', { preHandler: [authenticate] }, async (request: AuthRequest, reply) => {
+  const parsed = z.object({ calendarPreference: z.enum(['PERSIAN', 'GREGORIAN']) }).safeParse(request.body);
+  if (!parsed.success) return fail(reply, 400, 'VALIDATION_ERROR', 'تقویم انتخاب‌شده معتبر نیست.');
+  const updated = await prisma.user.update({ where: { id: request.actor.id }, data: { calendarPreference: parsed.data.calendarPreference }, select: { calendarPreference: true } });
+  await audit(request.actor.id, 'UPDATE', 'UserPreference', request.actor.id, undefined, { calendarPreference: updated.calendarPreference }, request);
+  return updated;
+});
 
 app.get('/api/v1/sites', { preHandler: [authenticate] }, async (request: AuthRequest) => prisma.site.findMany({ where: { isActive: true, ...(siteIdsFor(request.actor) ? { id: { in: siteIdsFor(request.actor) } } : {}) }, select: { id: true, code: true, name: true, city: true }, orderBy: { name: 'asc' } }));
 app.get('/api/v1/rooms', { preHandler: [authenticate] }, async (request: AuthRequest) => {

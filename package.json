@@ -15,7 +15,8 @@
     "db:seed-admin": "pnpm --filter @psk/api seed:admin",
     "db:seed-foundation": "pnpm --filter @psk/api seed:foundation",
     "dev:website": "pnpm --filter @psk/website dev",
-    "test:static": "node --test tests/*.test.mjs"
+    "test:static": "node --test tests/*.test.mjs",
+    "test:calendar": "pnpm --filter @psk/api exec tsx --test ../../tests/calendar.test.ts"
   },
   "devDependencies": {
     "typescript": "^5.8.3",
