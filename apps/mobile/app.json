@@ -34,6 +34,13 @@
       "image": "./assets/splash.png",
       "resizeMode": "contain",
       "backgroundColor": "#102a43"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "d392b9cd-8b1e-4337-a8cd-ef7731dd4c92"
+      },
+      "router": {}
+    },
+    "owner": "mohee1366"
   }
 }
