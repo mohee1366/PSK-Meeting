@@ -53,6 +53,32 @@ test('reservation exclusion constraint exists in the initial migration', async (
   assert.match(migration, /tsrange\("startsAt","endsAt",'\[\)'\)/);
 });
 
+test('reservation submission clears stale messages and only shows success after the API responds', async () => {
+  const web = await get('apps/web/src/main.tsx');
+  const start = web.indexOf('async function createReservation(');
+  const end = web.indexOf('async function updateCalendarPreference(', start);
+  const submit = web.slice(start, end);
+  const validation = submit.indexOf("if(!form.startsAt||!form.endsAt)");
+  const tryStart = submit.indexOf('try{');
+  const catchStart = submit.indexOf('}catch(e){', tryStart);
+  const finallyStart = submit.indexOf('}finally{', catchStart);
+
+  assert.ok(start !== -1 && end !== -1, 'reservation submission handler must be present');
+  assert.ok(tryStart !== -1 && catchStart > tryStart && finallyStart > catchStart, 'reservation submission must have a try/catch/finally structure');
+  assert.ok(submit.indexOf("setError('')") < validation, 'clear the previous error before date validation');
+  assert.ok(submit.indexOf("setNotice('')") < validation, 'clear the previous success notice before date validation');
+  const tryBodyStart = tryStart + 'try{'.length;
+  const tryBlock = submit.slice(tryBodyStart, catchStart);
+  const catchBlock = submit.slice(catchStart + '}catch(e){'.length, finallyStart);
+  const request = tryBlock.indexOf('await request(');
+  const successNotice = tryBlock.indexOf("setNotice('درخواست رزرو با موفقیت ثبت شد");
+
+  assert.ok(request !== -1, 'reservation API request must be inside try');
+  assert.ok(successNotice > request && tryBodyStart + successNotice < catchStart, 'show success after the API request and before catch');
+  assert.match(catchBlock, /setNotice\(''\);setError\(e instanceof Error\?e\.message/);
+  assert.doesNotMatch(catchBlock, /ثبت شد|با موفقیت/, 'failed requests must not show a success message');
+});
+
 test('schema additions have matching migrations', async () => {
   const schema = await get('apps/api/prisma/schema.prisma');
   const migration4 = await get('apps/api/prisma/migrations/0004_login_lockout/migration.sql');
