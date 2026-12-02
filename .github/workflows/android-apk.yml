@@ -12,9 +12,20 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.0.0
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile
+
       - name: Validate EAS credentials
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -22,12 +33,19 @@ jobs:
           EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL }}
           EXPO_PUBLIC_DEMO_MODE: ${{ vars.EXPO_PUBLIC_DEMO_MODE || 'true' }}
         run: |
-          test -n "$EXPO_TOKEN" || (echo "Missing repository secret EXPO_TOKEN"; exit 1)
-          test -n "$EXPO_PROJECT_ID" || (echo "Missing repository secret EXPO_PROJECT_ID"; exit 1)
+          test -n "$EXPO_TOKEN" || (echo "Missing EXPO_TOKEN"; exit 1)
+          test -n "$EXPO_PROJECT_ID" || (echo "Missing EXPO_PROJECT_ID"; exit 1)
           if [ "$EXPO_PUBLIC_DEMO_MODE" = "false" ]; then
-            test -n "$EXPO_PUBLIC_API_URL" || (echo "Missing repository variable EXPO_PUBLIC_API_URL"; exit 1)
-            case "$EXPO_PUBLIC_API_URL" in https://*) ;; *) echo "EXPO_PUBLIC_API_URL must use HTTPS"; exit 1;; esac
+            test -n "$EXPO_PUBLIC_API_URL" || (echo "Missing API URL"; exit 1)
+            case "$EXPO_PUBLIC_API_URL" in https://*) ;; *) echo "API URL must use HTTPS"; exit 1;; esac
           fi
+
+      - name: Validate Expo configuration
+        working-directory: apps/mobile
+        env:
+          EXPO_PROJECT_ID: ${{ secrets.EXPO_PROJECT_ID }}
+        run: npx --yes expo config --type public
+
       - name: Build preview APK with EAS
         working-directory: apps/mobile
         env:
@@ -35,5 +53,4 @@ jobs:
           EXPO_PROJECT_ID: ${{ secrets.EXPO_PROJECT_ID }}
           EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL }}
           EXPO_PUBLIC_DEMO_MODE: ${{ vars.EXPO_PUBLIC_DEMO_MODE || 'true' }}
-        run: |
-          npx --yes eas-cli@latest build --platform android --profile preview --non-interactive --wait
+        run: npx --yes eas-cli@latest build --platform android --profile preview --non-interactive --wait
